@@ -1,0 +1,385 @@
+module Vectors exposing (Fixture, valid, audiencesAndStart, wrongAlgorithm, extraHeader, duplicateHeader, duplicateClaim, invalidStart, missingSubject, invalidUtf8, noncanonicalMac)
+
+-- HMAC-SHA256 vectors generated with Python hmac and key bytes 00 through 1f.
+type alias Fixture = { signingInput : Str, encodedMac : Str, mac : List U8 }
+
+valid : Fixture
+valid =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImV4cCI6MjAwfQ"
+    , encodedMac = "iMoVRtXhYmw2LBz4pwWF7YzQ-KwM9Lb8ynNDLwKTqz0"
+    , mac =
+        [ 136
+        , 202
+        , 21
+        , 70
+        , 213
+        , 225
+        , 98
+        , 108
+        , 54
+        , 44
+        , 28
+        , 248
+        , 167
+        , 5
+        , 133
+        , 237
+        , 140
+        , 208
+        , 248
+        , 172
+        , 12
+        , 244
+        , 182
+        , 252
+        , 202
+        , 115
+        , 67
+        , 47
+        , 2
+        , 147
+        , 171
+        , 61
+        ]
+    }
+
+audiencesAndStart : Fixture
+audiencesAndStart =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjpbIm90aGVyIiwibm90ZXMiXSwic3ViIjoiYWxpY2UiLCJleHAiOjIwMCwibmJmIjoxMDB9"
+    , encodedMac = "IBF6EkrgGsqs7Eto1K8ykF9lHJm5WH8JlOME2KYiRn4"
+    , mac =
+        [ 32
+        , 17
+        , 122
+        , 18
+        , 74
+        , 224
+        , 26
+        , 202
+        , 172
+        , 236
+        , 75
+        , 104
+        , 212
+        , 175
+        , 50
+        , 144
+        , 95
+        , 101
+        , 28
+        , 153
+        , 185
+        , 88
+        , 127
+        , 9
+        , 148
+        , 227
+        , 4
+        , 216
+        , 166
+        , 34
+        , 70
+        , 126
+        ]
+    }
+
+wrongAlgorithm : Fixture
+wrongAlgorithm =
+    { signingInput =
+        "eyJhbGciOiJub25lIiwidHlwIjoibm90ZXMrand0In0."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImV4cCI6MjAwfQ"
+    , encodedMac = "J50h74Klwa22Nkd6l3OWAkADqwcd8PBH4mDnse-WXsQ"
+    , mac =
+        [ 39
+        , 157
+        , 33
+        , 239
+        , 130
+        , 165
+        , 193
+        , 173
+        , 182
+        , 54
+        , 71
+        , 122
+        , 151
+        , 115
+        , 150
+        , 2
+        , 64
+        , 3
+        , 171
+        , 7
+        , 29
+        , 240
+        , 240
+        , 71
+        , 226
+        , 96
+        , 231
+        , 177
+        , 239
+        , 150
+        , 94
+        , 196
+        ]
+    }
+
+extraHeader : Fixture
+extraHeader =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCIsImNyaXQiOlsiZXh0ZW5zaW9uIl0sImV4dGVuc2lvbiI6dHJ1ZX0."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImV4cCI6MjAwfQ"
+    , encodedMac = "QnjCjJbS_ZpEguSt5FpM_oDOLew7jau2bzDYtglwJ2E"
+    , mac =
+        [ 66
+        , 120
+        , 194
+        , 140
+        , 150
+        , 210
+        , 253
+        , 154
+        , 68
+        , 130
+        , 228
+        , 173
+        , 228
+        , 90
+        , 76
+        , 254
+        , 128
+        , 206
+        , 45
+        , 236
+        , 59
+        , 141
+        , 171
+        , 182
+        , 111
+        , 48
+        , 216
+        , 182
+        , 9
+        , 112
+        , 39
+        , 97
+        ]
+    }
+
+duplicateHeader : Fixture
+duplicateHeader =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCIsImFsZyI6IkhTMjU2In0."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImV4cCI6MjAwfQ"
+    , encodedMac = "A4GCFivN730uA-LjtYtMfsysaQjRNezm3serrs_7RTM"
+    , mac =
+        [ 3
+        , 129
+        , 130
+        , 22
+        , 43
+        , 205
+        , 239
+        , 125
+        , 46
+        , 3
+        , 226
+        , 227
+        , 181
+        , 139
+        , 76
+        , 126
+        , 204
+        , 172
+        , 105
+        , 8
+        , 209
+        , 53
+        , 236
+        , 230
+        , 222
+        , 199
+        , 171
+        , 174
+        , 207
+        , 251
+        , 69
+        , 51
+        ]
+    }
+
+duplicateClaim : Fixture
+duplicateClaim =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImV4cCI6MjAwLCJcdTAwNzN1YiI6Im1hbGxvcnkifQ"
+    , encodedMac = "zeI7FF8fTIeaLurvRTjC_zUx7OYWlUa1X0PvEdUz_eg"
+    , mac =
+        [ 205
+        , 226
+        , 59
+        , 20
+        , 95
+        , 31
+        , 76
+        , 135
+        , 154
+        , 46
+        , 234
+        , 239
+        , 69
+        , 56
+        , 194
+        , 255
+        , 53
+        , 49
+        , 236
+        , 230
+        , 22
+        , 149
+        , 70
+        , 181
+        , 95
+        , 67
+        , 239
+        , 17
+        , 213
+        , 51
+        , 253
+        , 232
+        ]
+    }
+
+invalidStart : Fixture
+invalidStart =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImV4cCI6MjAwLCJuYmYiOm51bGx9"
+    , encodedMac = "A793hHCUukHecJgrr73y9CTlLTWLmEr-L40cStx-xLw"
+    , mac =
+        [ 3
+        , 191
+        , 119
+        , 132
+        , 112
+        , 148
+        , 186
+        , 65
+        , 222
+        , 112
+        , 152
+        , 43
+        , 175
+        , 189
+        , 242
+        , 244
+        , 36
+        , 229
+        , 45
+        , 53
+        , 139
+        , 152
+        , 74
+        , 254
+        , 47
+        , 141
+        , 28
+        , 74
+        , 220
+        , 126
+        , 196
+        , 188
+        ]
+    }
+
+missingSubject : Fixture
+missingSubject =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJleHAiOjIwMH0"
+    , encodedMac = "XrBo7_emv6vMUSSN0yg6ruIhabKZ3YZ_p9OUiJrXNuk"
+    , mac =
+        [ 94
+        , 176
+        , 104
+        , 239
+        , 247
+        , 166
+        , 191
+        , 171
+        , 204
+        , 81
+        , 36
+        , 141
+        , 211
+        , 40
+        , 58
+        , 174
+        , 226
+        , 33
+        , 105
+        , 178
+        , 153
+        , 221
+        , 134
+        , 127
+        , 167
+        , 211
+        , 148
+        , 136
+        , 154
+        , 215
+        , 54
+        , 233
+        ]
+    }
+
+invalidUtf8 : Fixture
+invalidUtf8 =
+    { signingInput =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9."
+            ++ "eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiL_IiwiZXhwIjoyMDB9"
+    , encodedMac = "G8TRogLmKbVDjqUX3csE9XfAHxR1rzjquZVQ6KICASY"
+    , mac =
+        [ 27
+        , 196
+        , 209
+        , 162
+        , 2
+        , 230
+        , 41
+        , 181
+        , 67
+        , 142
+        , 165
+        , 23
+        , 221
+        , 203
+        , 4
+        , 245
+        , 119
+        , 192
+        , 31
+        , 20
+        , 117
+        , 175
+        , 56
+        , 234
+        , 185
+        , 149
+        , 80
+        , 232
+        , 162
+        , 2
+        , 1
+        , 38
+        ]
+    }
+
+noncanonicalMac : Str
+noncanonicalMac = "iMoVRtXhYmw2LBz4pwWF7YzQ-KwM9Lb8ynNDLwKTqz1"

@@ -1,0 +1,44 @@
+module Base64Url exposing (Error, decode)
+
+type Error = InvalidEncoding
+
+decode : Str -> Result (List U8) Error
+decode = fn text ->
+    digits = try (Str.toUtf8 text |> List.mapTry digit)
+    unpack digits []
+
+digit : U8 -> Result U8 Error
+digit = fn byte ->
+    if byte >= 'A' && byte <= 'Z' then
+        Ok (byte - 'A')
+    else if byte >= 'a' && byte <= 'z' then
+        Ok (byte - 'a' + 26)
+    else if byte >= '0' && byte <= '9' then
+        Ok (byte - '0' + 52)
+    else
+        case byte of
+            '-' -> Ok 62
+            '_' -> Ok 63
+            _ -> Err InvalidEncoding
+
+unpack : List U8 -> List U8 -> Result (List U8) Error
+unpack = fn digits, reversed ->
+    case digits of
+        [] -> Ok (List.reverse reversed)
+        [a, b, c, d, ..rest] ->
+            unpack rest
+                (reversed
+                    |> List.prepend (a * 4 + b // 16)
+                    |> List.prepend ((b % 16) * 16 + c // 4)
+                    |> List.prepend ((c % 4) * 64 + d)
+                )
+        [a, b, c] if c % 4 == 0 ->
+            Ok
+                (reversed
+                    |> List.prepend (a * 4 + b // 16)
+                    |> List.prepend ((b % 16) * 16 + c // 4)
+                    |> List.reverse
+                )
+        [a, b] if b % 16 == 0 ->
+            Ok (reversed |> List.prepend (a * 4 + b // 16) |> List.reverse)
+        _ -> Err InvalidEncoding

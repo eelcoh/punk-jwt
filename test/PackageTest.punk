@@ -1,0 +1,111 @@
+app [main!] { Platform: platform "cli", Tokens: "../main.roc" }
+
+import Tokens.Jwt
+import Vectors
+
+main! : () => {}
+main! = fn () -> {}
+
+policy : Jwt.Policy
+policy =
+    { issuer = "notes.example", audience = "notes", tokenType = "notes+jwt" }
+
+identity : Jwt.Identity
+identity = { issuer = "notes.example", subject = "alice" }
+
+token : Vectors.Fixture -> Str
+token = fn fixture ->
+    "${fixture.signingInput}.${fixture.encodedMac}"
+
+callback : Vectors.Fixture -> List U8 -> List U8 -> Bool
+callback = fn fixture, input, mac ->
+    input == Str.toUtf8 fixture.signingInput && mac == fixture.mac
+
+verifyAt : Int -> Vectors.Fixture -> Result Jwt.Identity Jwt.Error
+verifyAt = fn now, fixture ->
+    Jwt.verify (callback fixture) policy now (token fixture)
+
+verifyPrepared : Vectors.Fixture -> Result Jwt.Identity Jwt.Error
+verifyPrepared = fn fixture ->
+    unchecked = try Jwt.prepare (token fixture)
+    { signingInput, mac } = Jwt.macInput unchecked
+    Jwt.finish policy 100 (callback Vectors.valid signingInput mac) unchecked
+
+expect verifyPrepared Vectors.valid == Ok identity
+
+expect verifyPrepared Vectors.invalidUtf8 == Err Jwt.InvalidMac
+
+expect verifyAt 100 Vectors.valid == Ok identity
+
+expect verifyAt 100 Vectors.audiencesAndStart == Ok identity
+
+expect verifyAt 199 Vectors.valid == Ok identity
+
+expect verifyAt 200 Vectors.valid == Err Jwt.Expired
+
+expect verifyAt 99 Vectors.audiencesAndStart == Err Jwt.NotYetValid
+
+expect
+    Jwt.verify
+        (callback Vectors.valid)
+        { policy | issuer = "another.example" }
+        100
+        (token Vectors.valid)
+        == Err Jwt.WrongIssuer
+
+expect
+    Jwt.verify
+        (callback Vectors.valid)
+        { policy | audience = "another-app" }
+        100
+        (token Vectors.valid)
+        == Err Jwt.WrongAudience
+
+expect verifyAt 100 Vectors.wrongAlgorithm == Err Jwt.InvalidHeader
+
+expect verifyAt 100 Vectors.extraHeader == Err Jwt.InvalidHeader
+
+expect verifyAt 100 Vectors.duplicateHeader == Err Jwt.InvalidHeader
+
+expect verifyAt 100 Vectors.duplicateClaim == Err Jwt.InvalidClaims
+
+expect verifyAt 100 Vectors.invalidStart == Err Jwt.InvalidClaims
+
+expect verifyAt 100 Vectors.missingSubject == Err Jwt.InvalidClaims
+
+expect verifyAt 100 Vectors.invalidUtf8 == Err Jwt.InvalidClaims
+
+expect
+    Jwt.verify
+        (callback Vectors.valid)
+        { policy | tokenType = "another+jwt" }
+        100
+        (token Vectors.valid)
+        == Err Jwt.InvalidHeader
+
+expect Jwt.verify (callback Vectors.valid) policy 100 (token Vectors.audiencesAndStart) == Err Jwt.InvalidMac
+
+expect Jwt.verify (callback Vectors.valid) policy 100 (token Vectors.invalidUtf8) == Err Jwt.InvalidMac
+
+tamperedMac : Vectors.Fixture
+tamperedMac =
+    valid = Vectors.valid
+    { valid | encodedMac = Vectors.audiencesAndStart.encodedMac }
+
+expect Jwt.verify (callback Vectors.valid) policy 100 (token tamperedMac) == Err Jwt.InvalidMac
+
+expect Jwt.verify (callback Vectors.valid) policy 100 "${token Vectors.valid}=" == Err Jwt.MalformedToken
+
+expect Jwt.verify (callback Vectors.valid) policy 100 "${token Vectors.valid}.extra" == Err Jwt.MalformedToken
+
+expect Jwt.verify (callback Vectors.valid) policy 100 ".a.${Vectors.valid.encodedMac}" == Err Jwt.MalformedToken
+
+expect Jwt.verify (callback Vectors.valid) policy 100 (String.repeat 8193 "x") == Err Jwt.MalformedToken
+
+expect
+    Jwt.verify
+        (callback Vectors.valid)
+        policy
+        100
+        "${Vectors.valid.signingInput}.${Vectors.noncanonicalMac}"
+        == Err Jwt.MalformedToken

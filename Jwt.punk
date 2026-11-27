@@ -1,0 +1,201 @@
+module Jwt exposing
+    ( Error(..)
+    , Identity
+    , MacInput
+    , Policy
+    , UncheckedToken
+    , VerifyMac
+    , finish
+    , macInput
+    , prepare
+    , verify
+    )
+
+import Base64Url
+import json.Value
+
+{-| The trusted issuer, intended audience and protected header type.
+-}
+type alias Policy =
+    { issuer : Str
+    , audience : Str
+    , tokenType : Str
+    }
+
+type alias Identity =
+    { issuer : Str
+    , subject : Str
+    }
+
+{-| Check an HS256 MAC. Receives the original signing bytes and the
+decoded 32-byte MAC, in that order. Bind this function to the key of the
+configured issuer using a cryptographic library's constant-time verifier.
+-}
+type alias VerifyMac = List U8 -> List U8 -> Bool
+
+type alias MacInput = { signingInput : List U8, mac : List U8 }
+
+{-| A token with its MAC input attached. The claims are still unverified. -}
+type UncheckedToken
+    = UncheckedToken { header : Str, payload : Str, input : MacInput }
+
+type Error
+    = MalformedToken
+    | InvalidMac
+    | InvalidHeader
+    | InvalidClaims
+    | WrongIssuer
+    | WrongAudience
+    | Expired
+    | NotYetValid
+
+type alias Compact = { header : Str, payload : Str, mac : Str }
+
+type alias Claims =
+    { issuer : Str
+    , audiences : List Str
+    , subject : Str
+    , expires : Int
+    , starts : Maybe Int
+    }
+
+{-| Verify a compact HS256 JWT at the given Unix time in seconds.
+The payload is read only after successful MAC and protected header checks.
+-}
+verify : VerifyMac -> Policy -> Int -> Str -> Result Identity Error
+verify = fn verifyMac, policy, now, token ->
+    unchecked = try prepare token
+    { signingInput, mac } = macInput unchecked
+    finish policy now (verifyMac signingInput mac) unchecked
+
+{-| Read the compact form and decode the MAC for a verifier at the app boundary. -}
+prepare : Str -> Result UncheckedToken Error
+prepare = fn token ->
+    parts = try split token
+    mac =
+        try (Base64Url.decode parts.mac |> Result.mapError (fn _ -> MalformedToken))
+    signingInput = Str.toUtf8 "${parts.header}.${parts.payload}"
+    Ok
+        (UncheckedToken
+            { header = parts.header
+            , payload = parts.payload
+            , input = { signingInput, mac }
+            }
+        )
+
+macInput : UncheckedToken -> MacInput
+macInput = fn (UncheckedToken pending) ->
+    pending.input
+
+{-| Complete verification with the verifier's verdict for this token's
+MAC input. A failed MAC check stops verification before any claims are read.
+-}
+finish : Policy -> Int -> Bool -> UncheckedToken -> Result Identity Error
+finish = fn policy, now, verified, (UncheckedToken pending) ->
+    if verified then
+        _ = try checkHeader policy.tokenType pending.header
+        claims = try decodeClaims pending.payload
+        validate policy now claims
+    else
+        Err InvalidMac
+
+split : Str -> Result Compact Error
+split = fn token ->
+    if Str.countUtf8Bytes token > 8192 then
+        Err MalformedToken
+    else
+        case Str.splitOn "." token of
+            [header, payload, mac] if
+                not (String.isEmpty header)
+                    && not (String.isEmpty payload)
+                    && Str.countUtf8Bytes mac == 43
+                ->
+                Ok { header, payload, mac }
+            _ -> Err MalformedToken
+
+checkHeader : Str -> Str -> Result {} Error
+checkHeader = fn tokenType, encoded ->
+    fields = try decodeObject InvalidHeader encoded
+    algorithm = try readString InvalidHeader "alg" fields
+    kind = try readString InvalidHeader "typ" fields
+    if algorithm == "HS256" && kind == tokenType && Dict.len fields == 2 then
+        Ok {}
+    else
+        Err InvalidHeader
+
+decodeClaims : Str -> Result Claims Error
+decodeClaims = fn encoded ->
+    fields = try decodeObject InvalidClaims encoded
+    issuer = try readString InvalidClaims "iss" fields
+    subject = try readString InvalidClaims "sub" fields
+    audiences = try readAudiences fields
+    expiresValue =
+        try (Dict.get "exp" fields |> Result.mapError (fn _ -> InvalidClaims))
+    expires = try numericDate expiresValue
+    starts = try optionalStart fields
+    Ok { issuer, audiences, subject, expires, starts }
+
+decodeObject : Error -> Str -> Result (Dict Str Value) Error
+decodeObject = fn error, encoded ->
+    bytes = try (Base64Url.decode encoded |> Result.mapError (fn _ -> error))
+    text = try (Str.fromUtf8 bytes |> Result.mapError (fn _ -> error))
+    value = try (Value.parse text |> Result.mapError (fn _ -> error))
+    case value of
+        JObject fields -> uniqueFields error fields Dict.empty
+        _ -> Err error
+
+uniqueFields : Error -> List (Str, Value) -> Dict Str Value -> Result (Dict Str Value) Error
+uniqueFields = fn error, fields, seen ->
+    case fields of
+        [] -> Ok seen
+        [(name, value), ..rest] ->
+            if Dict.contains name seen then
+                Err error
+            else
+                uniqueFields error rest (Dict.insert name value seen)
+
+readString : Error -> Str -> Dict Str Value -> Result Str Error
+readString = fn error, name, fields ->
+    case Dict.get name fields of
+        Ok value -> nonemptyString error value
+        Err _ -> Err error
+
+nonemptyString : Error -> Value -> Result Str Error
+nonemptyString = fn error, value ->
+    case value of
+        JString text if not (String.isEmpty text) -> Ok text
+        _ -> Err error
+
+readAudiences : Dict Str Value -> Result (List Str) Error
+readAudiences = fn fields ->
+    case Dict.get "aud" fields of
+        Ok (JArray [first, ..rest]) ->
+            List.mapTry (nonemptyString InvalidClaims) (List.prepend first rest)
+        Ok (JString text) if not (String.isEmpty text) -> Ok [text]
+        _ -> Err InvalidClaims
+
+numericDate : Value -> Result Int Error
+numericDate = fn value ->
+    case value of
+        JNumber text ->
+            I64.fromStr text |> Result.mapError (fn _ -> InvalidClaims)
+        _ -> Err InvalidClaims
+
+optionalStart : Dict Str Value -> Result (Maybe Int) Error
+optionalStart = fn fields ->
+    case Dict.get "nbf" fields of
+        Ok value -> numericDate value |> Result.map (fn starts -> Just starts)
+        Err _ -> Ok Nothing
+
+validate : Policy -> Int -> Claims -> Result Identity Error
+validate = fn policy, now, claims ->
+    if claims.issuer /= policy.issuer then
+        Err WrongIssuer
+    else if not (List.contains policy.audience claims.audiences) then
+        Err WrongAudience
+    else if now >= claims.expires then
+        Err Expired
+    else if Maybe.map (fn starts -> now < starts) claims.starts == Just True then
+        Err NotYetValid
+    else
+        Ok { issuer = claims.issuer, subject = claims.subject }
