@@ -1,4 +1,4 @@
-app [main!] { Platform: platform "cli", Tokens: "../main.roc" }
+app [main!] { Platform: platform "cli", Tokens: "../src/main.roc" }
 
 import Tokens.Jwt
 import Vectors
