@@ -1,0 +1,60 @@
+app [main!] { Platform: platform "cli", Codec: "../src/base64url/main.roc" }
+
+import Codec.Base64Url
+
+main! : () => {}
+main! = fn () -> {}
+
+decode : Str -> Result (List U8) Base64Url.Error
+decode = Base64Url.decode 16
+
+-- RFC 4648 Section 10, using the unpadded form.
+expect decode "" == Ok []
+
+expect decode "Zg" == Ok (Str.toUtf8 "f")
+
+expect decode "Zm8" == Ok (Str.toUtf8 "fo")
+
+expect decode "Zm9v" == Ok (Str.toUtf8 "foo")
+
+expect decode "Zm9vYg" == Ok (Str.toUtf8 "foob")
+
+expect decode "Zm9vYmE" == Ok (Str.toUtf8 "fooba")
+
+expect decode "Zm9vYmFy" == Ok (Str.toUtf8 "foobar")
+
+expect decode "-_8" == Ok [251, 255]
+
+expect decode "____" == Ok [255, 255, 255]
+
+expect decode "A" == Err Base64Url.InvalidEncoding
+
+expect decode "Zg==" == Err Base64Url.InvalidEncoding
+
+expect decode "Z g" == Err Base64Url.InvalidEncoding
+
+expect decode "Zg\n" == Err Base64Url.InvalidEncoding
+
+expect decode "Zg!" == Err Base64Url.InvalidEncoding
+
+expect decode "Zé" == Err Base64Url.InvalidEncoding
+
+expect decode "+_8" == Err Base64Url.InvalidEncoding
+
+expect decode "-/8" == Err Base64Url.InvalidEncoding
+
+expect decode "Zh" == Err Base64Url.InvalidEncoding
+
+expect decode "Zm9" == Err Base64Url.InvalidEncoding
+
+expect Base64Url.decode 0 "" == Ok []
+
+expect Base64Url.decode 1 "Zg" == Err Base64Url.InputTooLong
+
+expect Base64Url.decode 2 "Zg" == Ok (Str.toUtf8 "f")
+
+expect Base64Url.decode 2 "Zé" == Err Base64Url.InputTooLong
+
+expect Base64Url.decode 8192 (String.repeat 8192 "A") == Ok (List.repeat 6144 0)
+
+expect Base64Url.decode 8192 (String.repeat 8193 "A") == Err Base64Url.InputTooLong

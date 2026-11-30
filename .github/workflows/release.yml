@@ -30,12 +30,13 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Test
         run: |
-          punk fmt --check Jwt.punk Base64Url.punk test/*.punk vendor/json/Value.punk
+          punk fmt --check src/*.punk src/base64url/*.punk src/vendor/json/*.punk test/*.punk
+          punk test test/Base64UrlTest.punk
           punk test test/PackageTest.punk
       - name: Bundle
         run: |
           mkdir dist
-          punk bundle --output-dir dist main.roc
+          cd src && punk bundle --output-dir ../dist main.roc
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

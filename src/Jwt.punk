@@ -11,7 +11,7 @@ module Jwt exposing
     , verify
     )
 
-import Base64Url
+import base64.Base64Url
 import json.Value
 
 {-| The trusted issuer, intended audience and protected header type.
@@ -51,6 +51,12 @@ type Error
 
 type alias Compact = { header : Str, payload : Str, mac : Str }
 
+maxTokenBytes : U64
+maxTokenBytes = 8192
+
+macEncodedBytes : U64
+macEncodedBytes = 43
+
 type alias Claims =
     { issuer : Str
     , audiences : List Str
@@ -73,7 +79,7 @@ prepare : Str -> Result UncheckedToken Error
 prepare = fn token ->
     parts = try split token
     mac =
-        try (Base64Url.decode parts.mac |> Result.mapError (fn _ -> MalformedToken))
+        try (Base64Url.decode macEncodedBytes parts.mac |> Result.mapError (fn _ -> MalformedToken))
     signingInput = Str.toUtf8 "${parts.header}.${parts.payload}"
     Ok
         (UncheckedToken
@@ -101,14 +107,14 @@ finish = fn policy, now, verified, (UncheckedToken pending) ->
 
 split : Str -> Result Compact Error
 split = fn token ->
-    if Str.countUtf8Bytes token > 8192 then
+    if Str.countUtf8Bytes token > maxTokenBytes then
         Err MalformedToken
     else
         case Str.splitOn "." token of
             [header, payload, mac] if
                 not (String.isEmpty header)
                     && not (String.isEmpty payload)
-                    && Str.countUtf8Bytes mac == 43
+                    && Str.countUtf8Bytes mac == macEncodedBytes
                 ->
                 Ok { header, payload, mac }
             _ -> Err MalformedToken
@@ -137,7 +143,8 @@ decodeClaims = fn encoded ->
 
 decodeObject : Error -> Str -> Result (Dict Str Value) Error
 decodeObject = fn error, encoded ->
-    bytes = try (Base64Url.decode encoded |> Result.mapError (fn _ -> error))
+    bytes =
+        try (Base64Url.decode maxTokenBytes encoded |> Result.mapError (fn _ -> error))
     text = try (Str.fromUtf8 bytes |> Result.mapError (fn _ -> error))
     value = try (Value.parse text |> Result.mapError (fn _ -> error))
     case value of

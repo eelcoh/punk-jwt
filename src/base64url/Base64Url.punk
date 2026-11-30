@@ -1,0 +1,55 @@
+module Base64Url exposing (Error(..), decode)
+
+type Error = InvalidEncoding | InputTooLong
+
+{-| Decode canonical, unpadded Base64url. The first argument limits the
+number of encoded bytes before decoding allocates or processes the input.
+-}
+decode : U64 -> Str -> Result (List U8) Error
+decode = fn maxBytes, text ->
+    size = Str.countUtf8Bytes text
+    remainder = size % 4
+    if size > maxBytes then
+        Err InputTooLong
+    else if remainder == 1 then
+        Err InvalidEncoding
+    else
+        digits = try (Str.toUtf8 text |> List.mapTry digit)
+        fullGroups = size // 4
+        tailBytes = if remainder == 0 then 0 else remainder - 1
+        unpack digits (List.withCapacity (fullGroups * 3 + tailBytes))
+
+digit : U8 -> Result U8 Error
+digit = fn byte ->
+    if byte >= 'A' && byte <= 'Z' then
+        Ok (byte - 'A')
+    else if byte >= 'a' && byte <= 'z' then
+        Ok (byte - 'a' + 26)
+    else if byte >= '0' && byte <= '9' then
+        Ok (byte - '0' + 52)
+    else
+        case byte of
+            '-' -> Ok 62
+            '_' -> Ok 63
+            _ -> Err InvalidEncoding
+
+unpack : List U8 -> List U8 -> Result (List U8) Error
+unpack = fn digits, output ->
+    case digits of
+        [] -> Ok output
+        [a, b, c, d, ..rest] ->
+            bytes =
+                output
+                    |> List.append (a * 4 + b // 16)
+                    |> List.append ((b % 16) * 16 + c // 4)
+                    |> List.append ((c % 4) * 64 + d)
+            unpack rest bytes
+        [a, b, c] if c % 4 == 0 ->
+            Ok
+                (output
+                    |> List.append (a * 4 + b // 16)
+                    |> List.append ((b % 16) * 16 + c // 4)
+                )
+        [a, b] if b % 16 == 0 ->
+            Ok (List.append (a * 4 + b // 16) output)
+        _ -> Err InvalidEncoding
