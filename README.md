@@ -4,12 +4,35 @@ A pure JWT package with an HS256 profile for the Notes API. The caller
 supplies verification for one trusted issuer and a Unix timestamp in
 seconds. On success, the package returns the verified issuer and subject.
 
-An app beside a local checkout can reference the package in its app header.
+An app uses a release by its URL, which the release notes give. The file
+name is the BLAKE3 hash of the bundle, so the URL pins exactly that code:
+
+```
+app [main!] { Platform: platform "server", Tokens: "https://github.com/eelcoh/punk-jwt/releases/download/v0.1.0/<hash>.tar.zst" }
+
+import Tokens.Jwt
+```
+
+An app beside a local checkout can also reference the package by path.
 
 ```
 app [main!] { Platform: platform "cli", Tokens: "punk-jwt/main.roc" }
 
 import Tokens.Jwt
+```
+
+On punk's server platform (punk v0.1.4 or later), read the key with
+`Config.signingKey "JWT_KEY"` (a `Secret` of at least 32 bytes) and check
+the MAC with `Secret.verifyHmacSha256!`; the host computes it and the key
+never reaches app code:
+
+```
+verifyToken! : Settings -> Int -> Str => Result Jwt.Identity Jwt.Error
+verifyToken! = fn settings, now, token ->
+    unchecked = try Jwt.prepare token
+    { signingInput, mac } = Jwt.macInput unchecked
+    verified = Secret.verifyHmacSha256! signingInput mac settings.jwtKey
+    Jwt.finish settings.policy now verified unchecked
 ```
 
 Set `Jwt.Policy` from trusted configuration. It contains the issuer,
@@ -34,6 +57,13 @@ identify its local account.
 See [JWT](https://www.rfc-editor.org/rfc/rfc7519.html),
 [HS256](https://www.rfc-editor.org/rfc/rfc7518.html#section-3.2) and
 [JWT Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725.html).
+
+## Publish
+
+Push a tag (`git tag v0.1.0 && git push origin v0.1.0`):
+`.github/workflows/release.yml` checks and tests the package with punk
+v0.1.4, bundles it with `punk bundle` and attaches the bundle to a GitHub
+release whose notes give the URL.
 
 ## Check the package
 
