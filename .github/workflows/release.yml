@@ -1,5 +1,5 @@
 # Publishes this package: on a tag `v*` (`git tag v0.1.0 && git push origin
-# v0.1.0`), test it with punk v0.1.4, bundle it with `punk bundle`, and
+# v0.1.0`), test it with punk v0.1.5, bundle it with `punk bundle`, and
 # attach the bundle to a GitHub release. The bundle's name is the BLAKE3 hash
 # of its contents, so the URL pins exactly these files: an app that uses
 # it gets these files or an error, never other code.
@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - name: Install punk
         env:
-          PUNK_VERSION: 'v0.1.4'
+          PUNK_VERSION: 'v0.1.5'
         run: |
           curl --proto '=https' -fsSL "https://raw.githubusercontent.com/eelcoh/punk/$PUNK_VERSION/install.sh" | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

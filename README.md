@@ -21,7 +21,7 @@ app [main!] { Platform: platform "cli", Tokens: "punk-jwt/src/main.roc" }
 import Tokens.Jwt
 ```
 
-On punk's server platform (punk v0.1.4 or later), read the key with
+On punk's server platform (punk v0.1.5 or later), read the key with
 `Config.signingKey "JWT_KEY"` (a `Secret` of at least 32 bytes) and check
 the MAC with `Secret.verifyHmacSha256!`; the host computes it and the key
 never reaches app code:
@@ -89,7 +89,7 @@ See [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5) and
 
 Push a tag (`git tag v0.1.0 && git push origin v0.1.0`):
 `.github/workflows/release.yml` checks and tests the package with punk
-v0.1.4, bundles `src/` with `punk bundle` and attaches the bundle to a GitHub
+v0.1.5, bundles `src/` with `punk bundle` and attaches the bundle to a GitHub
 release whose notes give the URL.
 
 ## Check the package
