@@ -1,4 +1,4 @@
-# JWT verification for punk-lang
+# JWT signing and verification for punk-lang
 
 A pure JWT package with an HS256 profile for the Notes API. The caller
 supplies verification for one trusted issuer and a Unix timestamp in
@@ -45,6 +45,38 @@ and a high-entropy key of at least 32 bytes.
   `Jwt.macInput`. Pass `signingInput` and `mac` to the host, then pass the
   verdict and the same unchecked token to `Jwt.finish policy now verified unchecked`.
   The application holds the key and clock at this boundary.
+
+## Signing
+
+An app that issues its own tokens signs them with the same policy:
+
+```
+grant = { subject = account.id, issuedAt = now, expiresAt = now + 3600 }
+token = Jwt.sign signMac settings.policy grant
+```
+
+A `Jwt.Grant` always has `expiresAt`, so a token without `exp` does not
+compile. The token has the header `{"alg":"HS256","typ":<tokenType>}` and
+the claims `iss`, `aud`, `sub`, `iat` and `exp`. `Jwt.sign` refuses an
+empty subject, issuer, audience or `typ`, and an `expiresAt` that is not
+after `issuedAt`.
+
+On punk's server platform the key stays in the host:
+`Secret.signHmacSha256!` computes the MAC, as `Secret.verifyHmacSha256!`
+checks it:
+
+```
+signToken! : Settings -> Jwt.Grant => Result Str Jwt.Error
+signToken! = fn settings, grant ->
+    unsigned = try Jwt.unsigned settings.policy grant
+    mac = Secret.signHmacSha256! (Jwt.toSign unsigned) settings.jwtKey
+    Jwt.signed unsigned mac
+```
+
+`Jwt.signed` refuses a MAC that is not 32 bytes, such as the empty list
+the host gives for a key shorter than 32 bytes.
+
+## Verification
 
 The package reads the claims only after a successful MAC check and header
 validation. It accepts compact JWTs up to 8 KiB with an `HS256` header and

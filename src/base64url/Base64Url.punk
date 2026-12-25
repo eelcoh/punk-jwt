@@ -1,4 +1,4 @@
-module Base64Url exposing (Error(..), decode)
+module Base64Url exposing (Error(..), decode, encode)
 
 
 type Error
@@ -90,3 +90,55 @@ unpack digits output =
 
         _ ->
             Err InvalidEncoding
+
+
+{-| Encode bytes as unpadded Base64url, the form `decode` reads. -}
+encode : List U8 -> Str
+encode bytes =
+    pack bytes (List.withCapacity ((List.len bytes + 2) // 3 * 4))
+        |> Str.fromUtf8
+        |> Result.withDefault ""
+
+
+pack : List U8 -> List U8 -> List U8
+pack bytes output =
+    case bytes of
+        [a, b, c, ..rest] ->
+            output
+                |> List.append (letter (a // 4))
+                |> List.append (letter ((a % 4) * 16 + b // 16))
+                |> List.append (letter ((b % 16) * 4 + c // 64))
+                |> List.append (letter (c % 64))
+                |> pack rest
+
+        [a, b] ->
+            output
+                |> List.append (letter (a // 4))
+                |> List.append (letter ((a % 4) * 16 + b // 16))
+                |> List.append (letter ((b % 16) * 4))
+
+        [a] ->
+            output
+                |> List.append (letter (a // 4))
+                |> List.append (letter ((a % 4) * 16))
+
+        _ ->
+            output
+
+
+letter : U8 -> U8
+letter value =
+    if value < 26 then
+        'A' + value
+
+    else if value < 52 then
+        'a' + value - 26
+
+    else if value < 62 then
+        '0' + value - 52
+
+    else if value == 62 then
+        '-'
+
+    else
+        '_'
