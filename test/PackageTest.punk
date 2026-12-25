@@ -150,3 +150,107 @@ expect
         100
         "${Vectors.valid.signingInput}.${Vectors.noncanonicalMac}"
         == Err Jwt.MalformedToken
+
+
+fakeMac : List U8
+fakeMac =
+    List.repeat 32 7
+
+
+fakeSign : List U8 -> List U8
+fakeSign _ =
+    fakeMac
+
+
+grant : Jwt.Grant
+grant =
+    { subject = "alice", issuedAt = 100, expiresAt = 200 }
+
+
+signedToken : Result Str Jwt.Error
+signedToken =
+    Jwt.sign fakeSign policy grant
+
+
+checkSigned : Jwt.Policy -> Int -> Result Str Jwt.Error -> Result Jwt.Identity Jwt.Error
+checkSigned trusted now result =
+    Result.andThen (Jwt.verify (fn _ mac = mac == fakeMac) trusted now) result
+
+
+expect
+    checkSigned policy 150 signedToken
+        == Ok identity
+
+
+expect
+    checkSigned policy 200 signedToken
+        == Err Jwt.Expired
+
+
+expect
+    Result.andThen (Jwt.verify (fn _ _ = False) policy 150) signedToken
+        == Err Jwt.InvalidMac
+
+
+expect
+    checkSigned { policy | audience = "other" } 150 signedToken
+        == Err Jwt.WrongAudience
+
+
+-- The hosted steps give the same token as `sign`.
+expect
+    pending =
+        Jwt.unsigned policy grant
+
+    Result.andThen
+        (fn pendingToken =
+            Jwt.signed pendingToken (fakeSign (Jwt.toSign pendingToken))
+        )
+        pending
+        == signedToken
+
+
+-- The MAC covers exactly the token's first two parts.
+expect
+    pending =
+        Jwt.unsigned policy grant
+
+    input =
+        Result.map Jwt.toSign pending
+
+    prepared =
+        Result.andThen Jwt.prepare signedToken
+            |> Result.map (fn unchecked = (Jwt.macInput unchecked).signingInput)
+
+    input == prepared && Result.isOk input
+
+
+-- The same token as Python's base64 and json give.
+expect
+    signedToken
+        == Ok
+            ("eyJhbGciOiJIUzI1NiIsInR5cCI6Im5vdGVzK2p3dCJ9.eyJpc3MiOiJub3Rlcy5leGFtcGxlIiwiYXVkIjoibm90ZXMiLCJzdWIiOiJhbGljZSIsImlhdCI6MTAwLCJleHAiOjIwMH0.BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc")
+
+
+expect Jwt.sign fakeSign policy { grant | expiresAt = 100 } == Err Jwt.InvalidClaims
+
+
+expect Jwt.sign fakeSign policy { grant | subject = "" } == Err Jwt.InvalidClaims
+
+
+expect Jwt.sign fakeSign { policy | issuer = "" } grant == Err Jwt.InvalidClaims
+
+
+expect Jwt.sign fakeSign { policy | tokenType = "" } grant == Err Jwt.InvalidHeader
+
+
+expect Jwt.sign (fn _ = []) policy grant == Err Jwt.InvalidMac
+
+
+-- A subject with quotes and a backslash stays one JSON string.
+expect
+    checkSigned
+        policy
+        150
+        (Jwt.sign fakeSign policy { grant | subject = "a\"b\\c" })
+        == Ok { identity | subject = "a\"b\\c" }

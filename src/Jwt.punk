@@ -1,18 +1,25 @@
 module Jwt exposing
     ( Error(..)
+    , Grant
     , Identity
     , MacInput
     , Policy
+    , SignMac
     , UncheckedToken
+    , UnsignedToken
     , VerifyMac
     , finish
     , macInput
     , prepare
+    , sign
+    , signed
+    , toSign
+    , unsigned
     , verify
     )
 
 import base64.Base64Url as Base64Url
-import json.Value as Value
+import json.Value as Value exposing (Value(..))
 
 
 {-| The trusted issuer, intended audience and protected header type.
@@ -36,6 +43,28 @@ configured issuer using a cryptographic library's constant-time verifier.
 -}
 type alias VerifyMac =
     List U8 -> List U8 -> Bool
+
+
+{-| What a new token says: whom it is for and when it was issued and
+expires, in Unix seconds. There is no token without `expiresAt`.
+-}
+type alias Grant =
+    { subject : Str
+    , issuedAt : Int
+    , expiresAt : Int
+    }
+
+
+{-| Compute an HS256 MAC: receives the signing bytes and returns the
+32-byte HMAC-SHA256 of them with the issuer's key.
+-}
+type alias SignMac =
+    List U8 -> List U8
+
+
+{-| A token's header and claims, waiting for its MAC. -}
+type UnsignedToken
+    = UnsignedToken Str
 
 
 type alias MacInput =
@@ -93,6 +122,80 @@ verify verifyMac policy now token =
         macInput unchecked
 
     finish policy now (verifyMac signingInput mac) unchecked
+
+
+{-| Make a compact HS256 JWT for this policy's issuer, audience and
+`typ`, with `iss`, `aud`, `sub`, `iat` and `exp`. Use it when the MAC is
+computed in pure code; with a hosted signer, use `unsigned`,
+`toSign` and `signed`.
+-}
+sign : SignMac -> Policy -> Grant -> Result Str Error
+sign signMac policy grant =
+    pending =
+        try unsigned policy grant
+
+    signed pending (signMac (toSign pending))
+
+
+{-| Check a grant against the policy and encode the header and claims.
+`InvalidClaims` when the subject, issuer or audience is empty or the
+token would expire at or before it is issued; `InvalidHeader` when the
+policy's `typ` is empty.
+-}
+unsigned : Policy -> Grant -> Result UnsignedToken Error
+unsigned policy grant =
+    if String.isEmpty policy.tokenType then
+        Err InvalidHeader
+
+    else if
+        String.isEmpty grant.subject
+            || String.isEmpty policy.issuer
+            || String.isEmpty policy.audience
+            || grant.expiresAt <= grant.issuedAt
+    then
+        Err InvalidClaims
+
+    else
+        header =
+            JObject
+                [ ("alg", JString "HS256")
+                , ("typ", JString policy.tokenType)
+                ]
+
+        claims =
+            JObject
+                [ ("iss", JString policy.issuer)
+                , ("aud", JString policy.audience)
+                , ("sub", JString grant.subject)
+                , ("iat", JNumber (I64.toStr grant.issuedAt))
+                , ("exp", JNumber (I64.toStr grant.expiresAt))
+                ]
+
+        Ok (UnsignedToken "${encodeJson header}.${encodeJson claims}")
+
+
+encodeJson : Value -> Str
+encodeJson value =
+    Base64Url.encode (Str.toUtf8 (Value.encode 0 value))
+
+
+{-| The bytes to sign: `header.payload`. -}
+toSign : UnsignedToken -> List U8
+toSign (UnsignedToken input) =
+    Str.toUtf8 input
+
+
+{-| Attach the MAC of `toSign` and get the compact token.
+`InvalidMac` when the MAC is not 32 bytes, such as the empty list a host
+returns for a refused key.
+-}
+signed : UnsignedToken -> List U8 -> Result Str Error
+signed (UnsignedToken input) mac =
+    if List.len mac == 32 then
+        Ok "${input}.${Base64Url.encode mac}"
+
+    else
+        Err InvalidMac
 
 
 {-| Read the compact form and decode the MAC for a verifier at the app boundary. -}

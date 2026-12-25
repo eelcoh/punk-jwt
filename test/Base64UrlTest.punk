@@ -87,3 +87,29 @@ expect Base64Url.decode 8192 (String.repeat 8192 "A") == Ok (List.repeat 6144 0)
 
 
 expect Base64Url.decode 8192 (String.repeat 8193 "A") == Err Base64Url.InputTooLong
+
+
+expect Base64Url.encode [] == ""
+
+
+expect Base64Url.encode (Str.toUtf8 "f") == "Zg"
+
+
+expect Base64Url.encode (Str.toUtf8 "fo") == "Zm8"
+
+
+expect Base64Url.encode (Str.toUtf8 "foobar") == "Zm9vYmFy"
+
+
+expect Base64Url.encode [251, 255] == "-_8"
+
+
+expect Base64Url.encode [255, 255, 255] == "____"
+
+
+alphabet : Str
+alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+
+expect Result.map Base64Url.encode (Base64Url.decode 64 alphabet) == Ok alphabet
