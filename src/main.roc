@@ -1,1 +1,1 @@
-package [Jwt] { base64: "base64url/main.roc", json: "vendor/json/main.roc" }
+package [Jwt] { base64: "base64url/main.roc", json: "https://github.com/eelcoh/punk-json/releases/download/v1.0.0/FA8DK1AmiXSuYnfanj9Po5aqmhAhgmksmj7Z9uZSjZyT.tar.zst" }

@@ -1,7 +1,10 @@
 module Vectors exposing (Fixture, valid, audiencesAndStart, wrongAlgorithm, extraHeader, duplicateHeader, duplicateClaim, invalidStart, missingSubject, invalidUtf8, noncanonicalMac)
 
+
 -- HMAC-SHA256 vectors generated with Python hmac and key bytes 00 through 1f.
-type alias Fixture = { signingInput : Str, encodedMac : Str, mac : List U8 }
+type alias Fixture =
+    { signingInput : Str, encodedMac : Str, mac : List U8 }
+
 
 valid : Fixture
 valid =
@@ -45,6 +48,7 @@ valid =
         ]
     }
 
+
 audiencesAndStart : Fixture
 audiencesAndStart =
     { signingInput =
@@ -86,6 +90,7 @@ audiencesAndStart =
         , 126
         ]
     }
+
 
 wrongAlgorithm : Fixture
 wrongAlgorithm =
@@ -129,6 +134,7 @@ wrongAlgorithm =
         ]
     }
 
+
 extraHeader : Fixture
 extraHeader =
     { signingInput =
@@ -170,6 +176,7 @@ extraHeader =
         , 97
         ]
     }
+
 
 duplicateHeader : Fixture
 duplicateHeader =
@@ -213,6 +220,7 @@ duplicateHeader =
         ]
     }
 
+
 duplicateClaim : Fixture
 duplicateClaim =
     { signingInput =
@@ -254,6 +262,7 @@ duplicateClaim =
         , 232
         ]
     }
+
 
 invalidStart : Fixture
 invalidStart =
@@ -297,6 +306,7 @@ invalidStart =
         ]
     }
 
+
 missingSubject : Fixture
 missingSubject =
     { signingInput =
@@ -338,6 +348,7 @@ missingSubject =
         , 233
         ]
     }
+
 
 invalidUtf8 : Fixture
 invalidUtf8 =
@@ -381,5 +392,7 @@ invalidUtf8 =
         ]
     }
 
+
 noncanonicalMac : Str
-noncanonicalMac = "iMoVRtXhYmw2LBz4pwWF7YzQ-KwM9Lb8ynNDLwKTqz1"
+noncanonicalMac =
+    "iMoVRtXhYmw2LBz4pwWF7YzQ-KwM9Lb8ynNDLwKTqz1"

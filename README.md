@@ -71,7 +71,6 @@ src/
   base64url/
     main.roc
     Base64Url.punk
-  vendor/json/
 test/
   Base64UrlTest.punk
   PackageTest.punk
@@ -87,15 +86,15 @@ See [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5) and
 
 ## Publish
 
-Push a tag (`git tag v0.1.0 && git push origin v0.1.0`):
+Push a tag (`git tag v1.0.0 && git push origin v1.0.0`):
 `.github/workflows/release.yml` checks and tests the package with punk
-v0.1.5, bundles `src/` with `punk bundle` and attaches the bundle to a GitHub
+v0.1.11, bundles `src/main.roc` with `punk bundle` and attaches the bundle to a GitHub
 release whose notes give the URL.
 
 ## Check the package
 
 ```
-punk fmt --check src/*.punk src/base64url/*.punk src/vendor/json/*.punk test/*.punk
+punk fmt --check src/Jwt.punk src/base64url/Base64Url.punk test/Base64UrlTest.punk test/PackageTest.punk test/Vectors.punk
 punk check --json test/Base64UrlTest.punk
 punk test test/Base64UrlTest.punk
 punk check --json test/PackageTest.punk
@@ -105,7 +104,6 @@ punk test test/PackageTest.punk
 The test apps import each package through its manifest. The JWT fixtures
 use HMAC-SHA256 MACs computed independently with Python's `hmac`.
 
-The JSON dependency is a UPL-licensed snapshot of
-[`Value.punk`](https://github.com/eelcoh/punk/blob/e7715413522c8c2c456c16cefa46f7e725e7c86f/packages/json/Value.punk)
-from punk. The manifest points to the snapshot by relative path so a
-checkout can be consumed directly.
+The JSON dependency is pinned by release URL and BLAKE3 hash to
+[`eelcoh/punk-json` v1.0.0](https://github.com/eelcoh/punk-json/releases/tag/v1.0.0)
+in `src/main.roc`.
