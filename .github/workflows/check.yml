@@ -1,0 +1,37 @@
+# Checks the package on every pull request and push to main, with the punk
+# release the package is written for (the same one release.yml uses).
+
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # ratchet:actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install punk
+        env:
+          PUNK_VERSION: 'v0.1.12'
+        run: |
+          curl --proto '=https' -fsSL "https://raw.githubusercontent.com/eelcoh/punk/$PUNK_VERSION/install.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Test
+        run: |
+          punk fmt --check src/Jwt.punk src/base64url/Base64Url.punk test/Base64UrlTest.punk test/PackageTest.punk test/Vectors.punk
+          punk test test/Base64UrlTest.punk
+          punk test test/PackageTest.punk
+      - name: Bundle
+        run: |
+          mkdir "$RUNNER_TEMP/dist"
+          punk bundle --output-dir "$RUNNER_TEMP/dist" src/main.roc

@@ -120,7 +120,7 @@ See [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5) and
 
 Push a tag (`git tag v1.0.0 && git push origin v1.0.0`):
 `.github/workflows/release.yml` checks and tests the package with punk
-v0.1.11, bundles `src/main.roc` with `punk bundle` and attaches the bundle to a GitHub
+v0.1.12, bundles `src/main.roc` with `punk bundle` and attaches the bundle to a GitHub
 release whose notes give the URL.
 
 ## Check the package
@@ -132,6 +132,9 @@ punk test test/Base64UrlTest.punk
 punk check --json test/PackageTest.punk
 punk test test/PackageTest.punk
 ```
+
+`.github/workflows/check.yml` runs these on every pull request, with punk
+v0.1.12.
 
 The test apps import each package through its manifest. The JWT fixtures
 use HMAC-SHA256 MACs computed independently with Python's `hmac`.
