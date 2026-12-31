@@ -140,5 +140,5 @@ The test apps import each package through its manifest. The JWT fixtures
 use HMAC-SHA256 MACs computed independently with Python's `hmac`.
 
 The JSON dependency is pinned by release URL and BLAKE3 hash to
-[`eelcoh/punk-json` v1.0.0](https://github.com/eelcoh/punk-json/releases/tag/v1.0.0)
+[`eelcoh/punk-json` v1.0.1](https://github.com/eelcoh/punk-json/releases/tag/v1.0.1)
 in `src/main.roc`.

@@ -293,7 +293,7 @@ decodeClaims encoded =
         try readAudiences fields
 
     expiresValue =
-        try (Dict.get "exp" fields |> Result.mapError (fn _ = InvalidClaims))
+        try (member "exp" fields |> Result.fromMaybe InvalidClaims)
 
     expires =
         try numericDate expiresValue
@@ -337,13 +337,22 @@ uniqueFields error fields seen =
                 uniqueFields error rest (Dict.insert name value seen)
 
 
+-- The member called `name`. `Dict.get` gives a `Maybe` since punk v0.1.13, and
+-- this works before that too: `filterMap` changed with it.
+member : Str -> Dict Str Value -> Maybe Value
+member name fields =
+    [name]
+        |> List.filterMap (fn key = Dict.get key fields)
+        |> List.head
+
+
 readString : Error -> Str -> Dict Str Value -> Result Str Error
 readString error name fields =
-    case Dict.get name fields of
-        Ok value ->
+    case member name fields of
+        Just value ->
             nonemptyString error value
 
-        Err _ ->
+        Nothing ->
             Err error
 
 
@@ -359,11 +368,11 @@ nonemptyString error value =
 
 readAudiences : Dict Str Value -> Result (List Str) Error
 readAudiences fields =
-    case Dict.get "aud" fields of
-        Ok (JArray [first, ..rest]) ->
+    case member "aud" fields of
+        Just (JArray [first, ..rest]) ->
             List.mapTry (nonemptyString InvalidClaims) (List.prepend first rest)
 
-        Ok (JString text) if not (String.isEmpty text) ->
+        Just (JString text) if not (String.isEmpty text) ->
             Ok [text]
 
         _ ->
@@ -374,7 +383,7 @@ numericDate : Value -> Result Int Error
 numericDate value =
     case value of
         JNumber text ->
-            I64.fromStr text |> Result.mapError (fn _ = InvalidClaims)
+            String.toInt text |> Result.fromMaybe InvalidClaims
 
         _ ->
             Err InvalidClaims
@@ -382,11 +391,11 @@ numericDate value =
 
 optionalStart : Dict Str Value -> Result (Maybe Int) Error
 optionalStart fields =
-    case Dict.get "nbf" fields of
-        Ok value ->
+    case member "nbf" fields of
+        Just value ->
             numericDate value |> Result.map (fn starts = Just starts)
 
-        Err _ ->
+        Nothing ->
             Ok Nothing
 
 
